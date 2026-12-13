@@ -28,7 +28,8 @@ def patch_btusb(src_text: str) -> str:
 
     # 2. Promote pending SCO_LINK to ESCO_LINK on Synchronous Connection Complete (0x2c)
     #    and replenish eSCO TX credits (controller omits Number of Completed Packets for eSCO)
-    t2 = "return data->recv_event(hdev, skb);"
+    t2 = next((l for l in s.splitlines() if "data->recv_event(" in l), None)
+    assert t2 is not None, "Anchor t2 missing"
     p2 = (
         "if (le16_to_cpu(data->udev->descriptor.idVendor) == 0x8087 &&\n"
         "\t    le16_to_cpu(data->udev->descriptor.idProduct) == 0x0a2b &&\n"
@@ -50,7 +51,6 @@ def patch_btusb(src_text: str) -> str:
         "\t}\n"
         "\t" + t2
     )
-    assert t2 in s, "Anchor t2 missing"
     s = s.replace(t2, p2, 1)
 
     # 3. Count ESCO_LINK alongside SCO_LINK when scheduling isoc altsetting changes
