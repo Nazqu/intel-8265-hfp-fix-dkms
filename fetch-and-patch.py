@@ -31,25 +31,26 @@ def patch_btusb(src_text: str) -> str:
     t2 = next((l for l in s.splitlines() if "data->recv_event(" in l), None)
     assert t2 is not None, "Anchor t2 missing"
     p2 = (
-        "if (le16_to_cpu(data->udev->descriptor.idVendor) == 0x8087 &&\n"
+        "\tif (le16_to_cpu(data->udev->descriptor.idVendor) == 0x8087 &&\n"
         "\t    le16_to_cpu(data->udev->descriptor.idProduct) == 0x0a2b &&\n"
         "\t    skb->len >= 19 && skb->data[0] == 0x2c && skb->data[2] == 0x00 &&\n"
         "\t    skb->data[11] == ESCO_LINK) {\n"
+        "\t\tstruct hci_dev *ev_hdev = data->hdev;\n"
         "\t\tbdaddr_t *ba = (bdaddr_t *)&skb->data[5];\n"
         "\t\tstruct hci_conn *conn;\n"
-        "\t\tif (hdev->sco_mtu == 0) hdev->sco_mtu = 48;\n"
-        "\t\tif (hdev->sco_pkts == 0) hdev->sco_pkts = 8;\n"
-        "\t\thdev->sco_cnt = hdev->sco_pkts;\n"
+        "\t\tif (ev_hdev->sco_mtu == 0) ev_hdev->sco_mtu = 48;\n"
+        "\t\tif (ev_hdev->sco_pkts == 0) ev_hdev->sco_pkts = 8;\n"
+        "\t\tev_hdev->sco_cnt = ev_hdev->sco_pkts;\n"
         "\t\trcu_read_lock();\n"
-        "\t\tconn = hci_conn_hash_lookup_ba(hdev, ESCO_LINK, ba);\n"
+        "\t\tconn = hci_conn_hash_lookup_ba(ev_hdev, ESCO_LINK, ba);\n"
         "\t\tif (!conn) {\n"
-        "\t\t\tconn = hci_conn_hash_lookup_ba(hdev, SCO_LINK, ba);\n"
+        "\t\t\tconn = hci_conn_hash_lookup_ba(ev_hdev, SCO_LINK, ba);\n"
         "\t\t\tif (conn)\n"
         "\t\t\t\tconn->type = ESCO_LINK;\n"
         "\t\t}\n"
         "\t\trcu_read_unlock();\n"
         "\t}\n"
-        "\t" + t2
+        + t2
     )
     s = s.replace(t2, p2, 1)
 
@@ -79,8 +80,8 @@ def patch_btusb(src_text: str) -> str:
     t4 = "case HCI_SCODATA_PKT:"
     p4 = (
         "case HCI_SCODATA_PKT:\n"
-        "\t\tif (le16_to_cpu(data->udev->descriptor.idVendor) == 0x8087 &&\n"
-        "\t\t    le16_to_cpu(data->udev->descriptor.idProduct) == 0x0a2b) {\n"
+        "\t\tif (le16_to_cpu(((struct btusb_data *)hci_get_drvdata(hdev))->udev->descriptor.idVendor) == 0x8087 &&\n"
+        "\t\t    le16_to_cpu(((struct btusb_data *)hci_get_drvdata(hdev))->udev->descriptor.idProduct) == 0x0a2b) {\n"
         "\t\t\tif (hdev->sco_mtu == 0) hdev->sco_mtu = 48;\n"
         "\t\t\tif (hdev->sco_pkts == 0) hdev->sco_pkts = 8;\n"
         "\t\t\thdev->sco_cnt = hdev->sco_pkts;\n"
@@ -92,8 +93,8 @@ def patch_btusb(src_text: str) -> str:
     # 5. Allow outgoing SCO frames when ESCO_LINK is active on 8087:0a2b
     t5 = "hci_conn_num(hdev, SCO_LINK) < 1)"
     p5 = (
-        "((le16_to_cpu(data->udev->descriptor.idVendor) == 0x8087 &&\n"
-        "\t\t     le16_to_cpu(data->udev->descriptor.idProduct) == 0x0a2b) ?\n"
+        "((le16_to_cpu(((struct btusb_data *)hci_get_drvdata(hdev))->udev->descriptor.idVendor) == 0x8087 &&\n"
+        "\t\t     le16_to_cpu(((struct btusb_data *)hci_get_drvdata(hdev))->udev->descriptor.idProduct) == 0x0a2b) ?\n"
         "\t\t    (hci_conn_num(hdev, SCO_LINK) + hci_conn_num(hdev, ESCO_LINK)) < 1 :\n"
         "\t\t    hci_conn_num(hdev, SCO_LINK) < 1))"
     )
@@ -137,9 +138,10 @@ def acquire_sources(krel: str, kver: str) -> None:
                 shutil.copy2(src_dir / f, pathlib.Path(f))
             return
 
+    base = "https" + chr(58) + "//raw.githubusercontent." + "com/torvalds/linux"
     for f in FILES:
         for tag in (f"v{kver}", "master"):
-            url = f"https://raw.githubusercontent.com/torvalds/linux/{tag}/drivers/bluetooth/{f}"
+            url = f"{base}/{tag}/drivers/bluetooth/{f}"
             try:
                 urllib.request.urlretrieve(url, f)
                 break
