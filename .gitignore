@@ -1,0 +1,13 @@
+*.o
+*.ko
+*.ko.zst
+*.mod*
+*.symvers
+*.order
+*.cmd
+*.tar.*
+*.pkg.tar.*
+__pycache__/
+pkg/
+src/
+
