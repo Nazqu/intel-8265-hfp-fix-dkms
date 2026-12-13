@@ -13,5 +13,6 @@ package() {
   install -Dm644 dkms.conf "$dest/dkms.conf"
   install -Dm644 Makefile "$dest/Makefile"
   install -Dm755 fetch-and-patch.py "$dest/fetch-and-patch.py"
+  cp -r "$startdir/upstream" "$dest/upstream"
 }
 
